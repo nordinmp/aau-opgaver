@@ -1,296 +1,111 @@
-import random
-from turtle import width
 
-from matplotlib.pylab import ndarray
 import pygame
 
-class City:
-    def __init__(self, width, height):
-        self.width = width
-        self.height = height
-
-    def generateCity(self):
-        """Create a map of size width x height."""
-
-        self.cityMap = []
-
-        for y in range(self.height):
-            row = []
-            for x in range(self.width):
-                row.append(".")
-            self.cityMap.append(row)
-
-        # Place a starting intersection in the upper third of the map
-        currX = self.width // 3 
-        currY = self.height // 3
-        self.cityMap[currY][currX] = '+'
-
-        # Generate roads in all directions
-        self.newRoad((currX,currY),'u')
-        self.newRoad((currX,currY),'d')
-        self.newRoad((currX,currY),'l')
-        self.newRoad((currX,currY),'r')
-
-
-        return self.cityMap
-
-    def newRoad(self,currentPosition, direction):
-
-        print("New road at: ", currentPosition, " in direction: ", direction)
-
-        """Creates a new road in direction. Direction can be 'u','d','l','r'."""
-        if direction == 'u':
-            vector = (0,-1)
-            directionChar = '|'
-        elif direction == 'd':
-            vector = (0,1)
-            directionChar = '|'
-        elif direction == 'l':
-            vector = (-1,0)
-            directionChar = '-'
-        else:
-            vector = (1,0)
-            directionChar = '-'
-
-        # Originally, this was intended as a random road length. However, this created
-        # unpredictable results. Therefore, we changed to a constant.
-        randRoad = 5
-
-
-        for index in range(1,randRoad):
-            currX = index*vector[0] + currentPosition[0]
-            currY = index*vector[1] + currentPosition[1]
-
-            # If we are outside the width of the map, simply return
-            if currX >= self.width or currX <0 or currY >= self.height or currY <0:
-                return
-
-            if self.cityMap[currY][currX] == '.':
-                self.cityMap[currY][currX] = directionChar
-            
-        # Move to the next spot
-        currX = currentPosition[0]+vector[0]*(randRoad)
-        currY = currentPosition[1]+vector[1]*(randRoad)
-        if currX >= self.width or currX <0 or currY >= self.height or currY <0:
-                return
-
-        # Call newIntersection to determine whether we should create a new intersection or not.
-        if self.cityMap[currY][currX] == '.':
-            self.newIntersection((currX,currY),direction)
-
-    def newIntersection(self,currentPosition,direction):
-        """This function decides whether to create a new intersection, straight road, or stop."""
-
-        print("New intersection at: ", currentPosition, " in direction: ", direction)
-
-        prob = random.randint(0,10)
-
-        currX = currentPosition[0]
-        currY = currentPosition[1]
-
-        # 30% probability of a new intersection, 40% probabiloity of a straight road, 30% probability that the road just ends
-        if prob < 6:
-            # New intersection
-            self.cityMap[currY][currX] = '+'
-
-            # start a road in every direction except where we came from
-            if (direction != 'u'):
-                self.newRoad((currX,currY),'u')
-            if (direction != 'd'):
-                self.newRoad((currX,currY),'d')
-            if (direction != 'l'):
-                self.newRoad((currX,currY),'l')
-            if (direction != 'r'):
-                self.newRoad((currX,currY),'r')
-        elif prob > 8:
-            # Keep going
-            if direction == 'u' or direction == 'd':
-                self.cityMap[currentPosition[1]][currentPosition[0]] = '|'
-            else:
-                self.cityMap[currentPosition[1]][currentPosition[0]] = '-'
-
-            self.newRoad((currX,currY),direction)
-        else:
-            # else - blank - stop
-            self.cityMap[currentPosition[1]][currentPosition[0]] = 'b'
-
-
-class Point:
-    def __init__(self, coord, color):
-        self.x, self.y = coord
-        self.color = color
-
-    def draw(self, screen):
-        pygame.draw.rect(screen, self.color, (self.x * 10, self.y * 10, 10, 10))
-
-    def update_position(self, new_coord):
-        self.x, self.y = new_coord
-
-class Pathfinding:
-    def __init__(self, grid):
-        self.grid = grid
-
-    def _get_neighbors(self, grid, current):
-        # get the neighboring grid posistions
-        x, y = current
-        neighbors = []
-
-        # go through each direction
-        for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
-            next_x = x + dx
-            next_y = y + dy
-
-            # Check that the neighbor is inside the grid.
-            if 0 <= next_y < len(grid) and 0 <= next_x < len(grid[0]):
-                neighbors.append((next_x, next_y))
-
-        return neighbors
-
-    def _terrain_cost(self, grid, position):
-        # return the cost for each terrain type
-        x, y = position
-        costs = {
-            ".": 10,
-            "1": 3,
-            "-": 1,
-            "|": 1,
-            "+": 1,
-            "b": 1,
-        }
-        return costs[grid[y][x]]
-    
-
-    def _heuristic(self, a, b):
-        # Manhattan distance on a square grid
-        return abs(a[0] - b[0]) + abs(a[1] - b[1])
-
-    def pathfinding(self, grid, start, end):
-        if not grid or not grid[0]:
-            return []
-
-        width = len(grid[0])
-        height = len(grid)
-        start = tuple(start)
-        end = tuple(end)
-
-        def is_inside(position):
-            x, y = position
-            return 0 <= x < width and 0 <= y < height
-
-        if not is_inside(start) or not is_inside(end):
-            return []
-
-        frontier = []
-        frontier.append([self._heuristic(start, end), 0, start])
-        came_from = {start: None}
-        cost_so_far = {start: 0}
-
-        while frontier:
-            frontier.sort(key=lambda item: item[0])
-            best = frontier.pop(0)
-            current_cost = best[1]
-            current = best[2]
-
-            if current == end:
-                break
-
-            if current_cost != cost_so_far[current]:
-                continue
-
-            for next_position in self._get_neighbors(grid, current):
-                new_cost = current_cost + self._terrain_cost(grid, next_position)
-
-                if next_position not in cost_so_far or new_cost < cost_so_far[next_position]:
-                    cost_so_far[next_position] = new_cost
-                    priority = new_cost + self._heuristic(next_position, end)
-                    frontier.append([priority, new_cost, next_position])
-                    came_from[next_position] = current
-
-        if end not in came_from:
-            return []
-
-        path = []
-        current = end
-        while current is not None:
-            path.append(current)
-            current = came_from[current]
-
-        return path[::-1]
-
-
-def draw_everything(screen, startpoint, endpoint, city_map=None, pathfinder=None):
-    """Draw everything on the screen."""
-    path = []
-    if city_map is not None and pathfinder is not None:
-        path = pathfinder.pathfinding(
-            city_map,
-            (startpoint.x, startpoint.y),
-            (endpoint.x, endpoint.y),
-        )
-
-    if city_map is not None:
-        for y, row in enumerate(city_map):
-            for x, road in enumerate(row):
-                if road == ".":
-                    pygame.draw.rect(screen, (0, 255, 0), (x * 10, y * 10, 10, 10))
-                elif road == "-":
-                    pygame.draw.rect(screen, (139, 69, 19), (x * 10, y * 10, 10, 10))
-                elif road == "|":
-                    pygame.draw.rect(screen, (0, 0, 255), (x * 10, y * 10, 10, 10))
-                elif road in ("+", "b"):
-                    pygame.draw.rect(screen, (255, 255, 0), (x * 10, y * 10, 10, 10))
-
-    for x, y in path:
-        pygame.draw.rect(screen, (255, 255, 255), (x * 10, y * 10, 10, 10))
-
-    startpoint.draw(screen) # draw startpoint
-    endpoint.draw(screen) # draw endpoint
+from classes import City, Point, Pathfinding
+from functions import calculate_path, draw_city_map, draw_path, draw_objects, generateCar
 
 
 def main():
     pygame.init()
 
+    # Set up toggle variables
+    TOGGLE_CARS = True
+    TOGGLE_USER = True
+
+    toggle_key = 0
+
+    # set up the screen
     screen_size = (1920, 1080)
 
     screen = pygame.display.set_mode(screen_size)
+    trans_screen = pygame.Surface(screen_size, pygame.SRCALPHA)
 
-
+    # set up the city
     grid_size = (screen_size[0] // 10, screen_size[1] // 10)
 
     city = City(grid_size[0], grid_size[1])
+
     city_map = city.generateCity()
 
-    print(city_map)
+    cars = []
 
+
+    # set up the user points
     pathfinder = Pathfinding(city_map)
 
     startpoint = Point((10, 45), (0, 255, 255))
-    endpoint = Point((45, 20), (255, 0, 0))
+    endpoint = Point((45, 20), (255, 255, 0))
 
 
-    draw_everything(screen, startpoint, endpoint, city_map, pathfinder)
-
-    run_flag = True
+    # set up clock to control how fast the car moves
+    clock = pygame.time.Clock()
+    move_interval = 200 
+    move_elapsed = 0
 
     # dragging varaible to see what point is being dragged
     dragging = None
-    
+
+
+    run_flag = True
+
     while run_flag is True:
+        path = calculate_path(city_map, pathfinder, startpoint, endpoint)
+
+        draw_city_map(screen, city_map)
+
+        if TOGGLE_USER:
+            draw_objects(screen, startpoint, endpoint, cars)
+        else:
+            draw_objects(screen, None, None, cars)
+
+        if TOGGLE_USER:
+            draw_path(screen, trans_screen, path, 128)
+        else:
+            draw_path(screen, trans_screen, path, 0)
+
+        # switch the lights in the city map
+        city.switchLights()
+
+        # control the speed of the car movement
+        move_elapsed += clock.tick(60)
+
+        if TOGGLE_CARS:
+            if city.countRoads() < 200:
+                max_cars = 3
+            else:
+                roads = city.countRoads()
+
+                max_cars = min(roads // 100, 20)  # Limit the number of cars to a maximum of 20
+
+        if not TOGGLE_CARS:
+            max_cars = -1
+            cars = []
+
+        # generate cars
+        while len(cars) < max_cars:
+            car = generateCar(city_map)
+            if car is not None:
+
+                cars.append(car)
+            else: 
+                break
+
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 run_flag = False
 
-            # if check if the left mouse button is being pressed down
-            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            # if check if the left mouse button is being pressed down and the TOGGLE_USER is True
+            if (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and TOGGLE_USER):
 
                 # convert mouse coord to grid coord
                 grid_x, grid_y = event.pos[0] // 10, event.pos[1] // 10
 
-                # if grid coord are the same as the start or end point, set dragging to that point
+                # if grid coord are the same as the start or end point, set dragging to that instance
                 if (startpoint.x, startpoint.y) == (grid_x, grid_y):
                     dragging = startpoint
+
                 elif (endpoint.x, endpoint.y) == (grid_x, grid_y):
-                    dragging = endpoint
+                    dragging = endpoint 
 
             # if the left mouse button is released, set dragging to None
             elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
@@ -305,16 +120,40 @@ def main():
                 # update pos of the dragged point
                 dragging.update_position((grid_x, grid_y))
 
-                draw_everything(screen, startpoint, endpoint, city_map, pathfinder)
-
+            # if the user pressed the keys
             elif event.type == pygame.KEYDOWN:
+                # reset the city map and cars
                 if event.key == pygame.K_r:
                     # regenerate grid
                     city_map = city.generateCity()
 
-                    # recalc path
-                    draw_everything(screen, startpoint, endpoint, city_map, pathfinder)
-                    
+                    cars = [] # reset cars
+
+                # toggle the user points and cars
+                if event.key == pygame.K_u:
+                    match toggle_key:
+                        case 0:
+                            TOGGLE_USER = not TOGGLE_USER
+                            toggle_key = 1
+                            print("TOGGLE_USER:", TOGGLE_USER, "TOGGLE_CARS:", TOGGLE_CARS)
+
+                        case 1:
+                            TOGGLE_CARS = not TOGGLE_CARS
+                            toggle_key = 0
+                            print("TOGGLE_USER:", TOGGLE_USER, "TOGGLE_CARS:", TOGGLE_CARS)
+                            
+
+        # move the car if the time waited is greater than the move interval
+        while move_elapsed >= move_interval:
+            move_elapsed -= move_interval
+
+            # if the car cant move, break
+            for car in cars:
+                if not car.move():
+                    move_elapsed = 0
+
+                    cars.remove(car) # remove the car from the list if it has reached its destination
+
 
         pygame.display.flip() # Refresh the screen so drawing appears
 
