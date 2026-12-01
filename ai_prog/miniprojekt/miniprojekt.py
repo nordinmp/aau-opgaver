@@ -45,7 +45,6 @@ def main():
     # dragging varaible to see what point is being dragged
     dragging = None
 
-
     run_flag = True
 
     while run_flag is True:
@@ -59,7 +58,7 @@ def main():
             draw_objects(screen, None, None, cars)
 
         if TOGGLE_USER:
-            draw_path(screen, trans_screen, path, 128)
+            draw_path(screen, trans_screen, path, 200)
         else:
             draw_path(screen, trans_screen, path, 0)
 
